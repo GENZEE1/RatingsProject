@@ -1,14 +1,15 @@
 const mysql = require('mysql2/promise');
+require('dotenv').config(); // Make sure this is at the top
 
 const pool = mysql.createPool({
-  host: 'localhost',
-  user: 'root',               // or your local MySQL username
-  password: 'Vyyer123',               // or your local MySQL password
-  database: 'rating_app',
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: parseInt(process.env.DB_CONNECTION_LIMIT) || 10,
   queueLimit: 0,
-  decimalNumbers: true // ✅ ensures numbers like AVG() come back as real numbers
+  decimalNumbers: true
 });
 
 module.exports = pool;
