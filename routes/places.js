@@ -201,4 +201,101 @@ router.get('/:id', async (req, res) => {
 });
 
 
+router.get('/:id/products', async (req, res) => {
+  const placeId = Number(req.params.id);
+  if (!Number.isInteger(placeId) || placeId <= 0) {
+    return res.status(400).json({ error: 'Invalid place ID' });
+  }
+
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize) || 20));
+
+  const brandId = req.query.brandId ? Number(req.query.brandId) : null;
+  const sizeId = req.query.sizeId ? Number(req.query.sizeId) : null;
+  const gender = req.query.gender || null; // 'men' | 'women' | 'unisex' | 'kids'
+  const productCategoryId = req.query.productCategoryId ? Number(req.query.productCategoryId) : null;
+
+  // sorting
+  const sort = (req.query.sort || 'price_asc').toString();
+  const sortMap = {
+    'price_asc':  'p.price_usd ASC, p.id ASC',
+    'price_desc': 'p.price_usd DESC, p.id DESC',
+    'name_asc':   'p.name ASC, p.id ASC',
+    'name_desc':  'p.name DESC, p.id DESC',
+  };
+  const orderBy = sortMap[sort] || sortMap.price_asc;
+
+  // build WHERE with safe params
+  const where = ['p.place_id = ?'];
+  const params = [placeId];
+
+  if (brandId) { where.push('p.brand_id = ?'); params.push(brandId); }
+  if (sizeId) { where.push('p.size_id = ?'); params.push(sizeId); }
+  if (gender) { where.push('p.gender = ?'); params.push(gender); }
+  if (productCategoryId) { where.push('p.product_category_id = ?'); params.push(productCategoryId); }
+
+  const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : '';
+
+  try {
+    // Verify place exists (optional but nice)
+    const [exists] = await db.query('SELECT 1 FROM places WHERE id = ? LIMIT 1', [placeId]);
+    if (exists.length === 0) {
+      return res.status(404).json({ error: 'Place not found' });
+    }
+
+    // Get total count (for UI pagination)
+    const [[{ total }]] = await db.query(
+      `SELECT COUNT(*) AS total FROM products p ${whereSql}`,
+      params
+    );
+
+    // Fetch page of products; include primary image (lowest sort_order)
+    const offset = (page - 1) * pageSize;
+    const [rows] = await db.query(
+      `
+      SELECT
+        p.id,
+        p.name,
+        p.short_description,
+        p.price_usd,
+        p.brand_id,
+        b.name AS brand_name,
+        p.gender,
+        p.size_id,
+        s.label AS size_label,
+        p.product_category_id,
+        pc.name AS product_category_name,
+        -- primary image (if any)
+        (
+          SELECT i.url
+          FROM product_images i
+          WHERE i.product_id = p.id
+          ORDER BY i.sort_order ASC, i.id ASC
+          LIMIT 1
+        ) AS image_url
+      FROM products p
+      LEFT JOIN brands b ON b.id = p.brand_id
+      LEFT JOIN sizes s ON s.id = p.size_id
+      LEFT JOIN product_categories pc ON pc.id = p.product_category_id
+      ${whereSql}
+      ORDER BY ${orderBy}
+      LIMIT ? OFFSET ?
+      `,
+      [...params, pageSize, offset]
+    );
+
+    return res.json({
+      place_id: placeId,
+      page,
+      pageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      items: rows
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 module.exports = router;
