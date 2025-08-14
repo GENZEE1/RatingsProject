@@ -23,7 +23,7 @@ router.post('/', async (req, res) => {
     }
   });
 
-  router.get('/', async (req, res) => {
+router.get('/', async (req, res) => {
     const { device_id, place_id } = req.query;
   
     console.log("📥 GET /ratings called");

@@ -122,53 +122,83 @@ router.get('/', async (req, res) => {
 
 
 
+// GET /:id  -> return filters only for that place
 router.get('/:id', async (req, res) => {
-    const placeId = parseInt(req.params.id);
-  
-    if (isNaN(placeId)) {
-      return res.status(400).json({ error: 'Invalid place ID' });
+  const placeId = Number(req.params.id);
+  if (!Number.isInteger(placeId) || placeId <= 0) {
+    return res.status(400).json({ error: 'Invalid place ID' });
+  }
+
+  try {
+    // (Optional) verify place exists — keeps semantics clean
+    const [placeRows] = await db.query('SELECT id FROM places WHERE id = ? LIMIT 1', [placeId]);
+    if (placeRows.length === 0) {
+      return res.status(404).json({ error: 'Place not found' });
     }
-  
-    try {
-      // Get place details with average rating
-      const [placeRows] = await db.query(
+
+    // Run all lookups in parallel; DISTINCT keeps payloads small
+    const [
+      [brands],
+      [sizes],
+      [gendersRows],
+      [categories],
+    ] = await Promise.all([
+      db.query(
         `
-        SELECT p.*, COALESCE(AVG(c.rating), 0) AS average_rating
-        FROM places p
-        LEFT JOIN comments c ON c.place_id = p.id
-        WHERE p.id = ?
-        GROUP BY p.id
+        SELECT DISTINCT b.id, b.name
+        FROM products p
+        JOIN brands b ON b.id = p.brand_id
+        WHERE p.place_id = ? AND p.brand_id IS NOT NULL
+        ORDER BY b.name ASC
         `,
         [placeId]
-      );
-  
-      if (placeRows.length === 0) {
-        return res.status(404).json({ error: 'Place not found' });
-      }
-  
-      const place = placeRows[0];
-  
-      // Get comments for this place
-      const [comments] = await db.query(
+      ),
+      db.query(
         `
-        SELECT comment_text, rating, created_at
-        FROM comments
-        WHERE place_id = ?
-        ORDER BY created_at DESC
+        SELECT DISTINCT s.id, s.label
+        FROM products p
+        JOIN sizes s ON s.id = p.size_id
+        WHERE p.place_id = ? AND p.size_id IS NOT NULL
+        ORDER BY s.label ASC
         `,
         [placeId]
-      );
-  
-      res.json({
-        ...place,
-        comments
-      });
-  
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  });
-  
+      ),
+      db.query(
+        `
+        SELECT DISTINCT p.gender
+        FROM products p
+        WHERE p.place_id = ? AND p.gender IS NOT NULL
+        ORDER BY p.gender ASC
+        `,
+        [placeId]
+      ),
+      db.query(
+        `
+        SELECT DISTINCT pc.id, pc.name
+        FROM products p
+        JOIN product_categories pc ON pc.id = p.product_category_id
+        WHERE p.place_id = ?
+        ORDER BY pc.name ASC
+        `,
+        [placeId]
+      ),
+    ]);
+
+    // Flatten genders to a simple array of strings
+    const genders = gendersRows.map(r => r.gender);
+
+    return res.json({
+      place_id: placeId,
+      brands,                 // [{ id, name }]
+      sizes,                  // [{ id, label }]
+      genders,                // ["men","women","unisex","kids"]
+      product_categories: categories, // [{ id, name }]
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 
 module.exports = router;
