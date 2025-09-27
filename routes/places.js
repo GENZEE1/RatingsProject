@@ -48,6 +48,12 @@ router.get('/', async (req, res) => {
         );
       }
     }
+      else {
+        console.warn(
+          `⚠️ Ignoring subcategory_id=${subcategory_id} because category_id is null/undefined`
+        );
+        subcategory_id = null;
+    }
     if (subcategory_id) {
       filters.push('p.subcategory_id = ?');
       values.push(subcategory_id);

@@ -6,12 +6,6 @@ const db = require('../db');
 function getLebaneseIntro(location) {
   const intros = [
     `🔥 7abibi, you better not miss this in ${location}!`,
-    `🎉 Ya mama! Here's what you gotta check out in ${location}:`,
-    `😮‍💨 Ufff, ${location} is calling your name!`,
-    `🙈 Walay! You won’t believe what's in ${location}:`,
-    `🧿 Ya setir ya rab, look what we found in ${location}!`,
-    `💃 Ayy nari nari! ${location} has the vibes.`,
-    `👀 Wallah bro, ${location} is not joking today!`,
     `🤯 Ya zalame, you have to see this in ${location}!`,
     `🫣 Mch ma32oul! ${location} is full of surprises.`,
     `🚗 Mashina mashina... ${location} is your next stop!`
@@ -22,37 +16,18 @@ function getLebaneseIntro(location) {
 function getNotPresentMessage(location) {
   const messages = [
     `😶 ${location}? Wallah mafiy shi at all...`,
-    `🤷‍♂️ ${location} is still off the radar.`,
     `🙈 ${location} is empty... for now!`,
     `🫢 We couldn’t find anything in ${location}, maybe next time.`,
-    `🫠 ${location} is hiding its gems...`,
-    `😅 ${location}? We tried, we failed.`
+  
   ];
   return messages[Math.floor(Math.random() * messages.length)];
 }
 
 function getNoResultName() {
   const names = [
-    "🫤 Ma l2ayna shi ya zalame...",
-    "😞 Mafi wala ma7al ya bro.",
+    "🫤 Ma l2ayna shi.",
+    "😞 Mafi wala ma7al.",
     "🙃 Mafi shi sorry.",
-    "📭 Empty, like my wallet.",
-    "🫠 Weyn l makan? Gone with the wind.",
-    "🤷‍♂️ Ma fi wala shi l2ayne.",
-    "💤 Still searching... ma la2ayna wala chi.",
-    "📉 Nada. Zero. Flat.",
-    "😮‍💨 Dawarna wala makan fata7 ma3na.",
-    "⛔ No vibes, no places, just regrets.",
-    "🚧 Under construction... or destruction?",
-    "🕵️‍♂️ 3am nfattesh wala chi jehiz.",
-    "🙈 Mkhabeen 7alun mni7.",
-    "🚫 Spot l makan mesh available halla2.",
-    "📦 Shelves empty... locations empty.",
-    "🧊 Cold. Silent. Nada.",
-    "🧭 GPS kharab, ma l2aynelk shi.",
-    "📡 Signal fine, but mafi maken.",
-    "🤖 Even AI ma la2a wala maken.",
-    "🕳️ Fadyeh ya bro."
   ];
 
   return names[Math.floor(Math.random() * names.length)];
@@ -67,180 +42,19 @@ function shufflePickTwo(arr) {
 }
 
 function getSuccessMessage(placeName, subcategory) {
-  const messagesBySub = {
-    "Fast Food": [
-      `🍔 ${placeName}? El burger bdaweb!`,
-      `🍟 Fries khayele ya bro!.`
-    ],
-    "Fine Dining": [
-      `🕯️ ${placeName} 3anjad classy.`,
-      `🍷 Elegance la 2a3la 7add.`
-    ],
-    "Italian": [
-      `🍝 ${placeName} yi3mol pasta bel 7elm.`,
-      `🍕 Mamma mia, sho taybe!`
-    ],
-    "Lebanese": [
-      `🇱🇧 ${placeName}? Kibbeh w tawou2 raw3a.`,
-      `🥙 Authentic w akel bet nasik martak w hmumak.`
-    ],
-    "Man2uch": [
-      `🫓 ${placeName} 3am y3mol revolution bil zaatar.`,
-      `🔥 Man2oushe bel jebneh bet7alle l nhar.`
-    ],
-    "Sushi": [
-      `🐟 ${placeName}? Fresh min el ba7er.`,
-      `🍣 Wasabi w vibes like Tokyo.`
-    ],
-    "Thai": [
-      `🌶️ ${placeName} by7rek el lsen w el alb.`,
-      `🍜 Thai el 3anjad, not knock-off.`
-    ],
-    "Coffeeshop": [
-      `☕ ${placeName} ahla coffeeshop bl kon.`,
-      `🧁 Coffee w sweets b zabtulk your day.`
-    ],
-    "Shisha": [
-      `💨 ${placeName}? Ma7al 3anjad top arguilto.`,
-      `😮‍💨 Nafas w vibes ma byt2awmo!`
-    ],
-    "Traditional Gym": [
-      `🏋️‍♂️ ${placeName} hay kermel el gainz.`,
-      `💪 Dumbbells w motivation 3ala akher.`
-    ],
-    "Private Studio": [
-      `🏠 ${placeName}? Privacy w focus level elite.`,
-      `🎯 Studio bel calm w energy.`
-    ],
-    "Pilates ": [
-      `🧘‍♀️ ${placeName} b yerawwe2 el 3a2el.`,
-      `🌀 Stretch w balance w osas w alo w matcha.`
-    ],
-    "Guesthouse": [
-      `🏡 ${placeName} b 7eb el guest w el host.`,
-      `🛌 Cozy like teta's house.`
-    ],
-    "Hotel": [
-      `🛏️ ${placeName} 5-star experience men el alb.`,
-      `🛎️ Service lal kings ya king.`
-    ],
-    "Supermarket": [
-      `🛒 ${placeName}? Everything men el labné lal Nutella.`,
-      `🧺 Shelves full w prices bel ma32oul.`
-    ],
-    "Clothing - Men": [
-      `🧥 ${placeName} ybayyenak boss.`,
-      `👟 Style 3al silent mode.`
-    ],
-    "Clothing - Women": [
-      `👗 ${placeName} fashionista heaven.`,
-      `👠 Classy looks ma bten7aka.`
-    ],
-    "Sportswear": [
-      `👟 ${placeName} bkhalik tsir ready lal marathon.`,
-      `🏃‍♂️ Fits lal motivation.`
-    ],
-    "Jewelry": [
-      `💎 ${placeName} ykhalle kil she shine.`,
-      `👑 Bling bling, w el style 3ala full.`
-    ],
-    "Perfume & Makeup": [
-      `💋 ${placeName} ri7to btesba2ak.`,
-      `💄 Glam squad ready.`
-    ],
-    "Gift Shop": [
-      `🎁 ${placeName} b ykhalle el gift y7ki.`,
-      `🧸 Cute w clever.`
-    ],
-    "Electronics": [
-      `🔌 ${placeName}? men 3alam tene.`,
-      `📱 Smart devices w smart prices.`
-    ],
-    "Football Field": [
-      `⚽ ${placeName} goal after goal.`,
-      ` Turf w vibes lal team.`
-    ],
-    "Tennis Court": [
-      `🎾 ${placeName} btsir mtl Federer.`,
-      `🧺 Match point b tamer.`
-    ],
-    "Padel Court": [
-      `🏓 ${placeName} pure padel energy.`,
-      `💥 Vibes w raket bel hawa w nswen.`
-    ],
-    "Sunset Bar": [
-      `🌅 ${placeName} sunset ya bro mesh normal. shi jnun!`,
-      `🍹 Drinks w views ta nense el denye.`
-    ],
-    "Nightclub": [
-      `🕺 ${placeName}? DJ w lights ma b y7ello.`,
-      `🎧 Beats 3al akher.`
-    ],
-    "Men’s Hair Salon": [
-      `✂️ ${placeName} y3mellak aset chaara bteb2a bel memory.`,
-      `💈 El style y7ki 3annak.`
-    ],
-    "Women’s Hair Salon": [
-      `💇‍♀️ ${placeName} hair w glamour ensemble.`,
-      `✨ Tresse w shine without filter.`
-    ],
-    "Nail Salon": [
-      `💅 ${placeName} claws on fleek.`,
-      `🎨 Color palette mashallah.`
-    ],
-    "Makeup Studio": [
-      `💄 ${placeName} 3am y3mol faces transform.`,
-      `👁️ El eyeliner snipes.`
-    ],
-    "Laser & Skincare": [
-      `✨ ${placeName}? Skin like glass.`,
-      `🧖‍♀️ Glow up activated.`
-    ],
-    "Ice Cream": [
-      `🍦 ${placeName} mnih bl shob.`,
-      `🍨 Flavors ma btensiyun wlo.`
-    ],
-    "Cake & Pastries": [
-      `🎂 ${placeName} byetla3 re7to mn sherke.`,
-      `🧁 Sugar rush.`
-    ],
-    "Crepes": [
-      `🥞 ${placeName} Nutella overdose!`,
-      `🍫 Folded goodness bel da2.`
-    ],
-    "Arabic Sweets": [
-      `🍮 ${placeName} 3asal w semsem bel 2alb.`,
-      `🍬 Ma3moul atyab mn ma3mul setak.`
-    ],
-    "Kaak": [
-      `🥖 ${placeName} kaaké men ri7ta.`,
-      `🌰 Crunch w nostalgia together.`
-    ],
-    "Donuts": [
-      `🍩 ${placeName}? Donuts like dreams.`,
-      `🎯 Fluffy w glazed perfection.`
-    ],
-    "Natural Places": [
-      `🌿 ${placeName}? Like nature’s own selfie spot.`,
-      `🌞 Sun, breeze, w 7elwe l view... All at ${placeName}.`
-    ],
-    "Religious Sites": [
-      `🙏 A sacred stop , ${placeName}.`
-    ],
-    "Museums": [
-      `🖼️ ${placeName} 3am ye7ki tari5 w style.`,
-      `📚 Msh just info... ${placeName} is an experience.`
-    ]
-    
-    
-  };
+  const fallback = [
+    `😎 ${placeName} 3anjad top spot for ${subcategory}.`,
+    `🫡 ${subcategory} w ${placeName}? combo kteer awiye ya boss.`,
+    `🚀 ${subcategory} experience b ${placeName} top.`,
+    `🥳 ${subcategory}? ${placeName} is the answer ya mama.`,
+    `🫡 ${placeName} always champion in ${subcategory}.`
+  ];
 
-  const fallback = [`😎 ${placeName} is lit for ${subcategory}.`, `🔥 ${placeName}? You must try ${subcategory}.`];
-
-  const lines = messagesBySub[subcategory] || fallback;
+  const lines = fallback;
   const message = lines[Math.floor(Math.random() * lines.length)];
   return `${subcategory}? ${message}`;
 }
+
 
 
 function getFailureMessage(subcategory) {
@@ -293,7 +107,7 @@ function getFailureMessage(subcategory) {
   };
 
   const fallback = [`😞 Ma l2ayna wala shi for ${subcategory}.`];
-  const messages = messagesBySub[subcategory] || fallback;
+  const messages = fallback;
   return messages[Math.floor(Math.random() * messages.length)];
 }
 
@@ -373,7 +187,7 @@ router.post('/', async (req, res) => {
           picks.push({
             name: entry.place.name,
             subcategory: entry.place.subcategory_name,
-            description: fullMsg
+            
           });
 
           resultLines.push(fullMsg);
@@ -383,7 +197,7 @@ router.post('/', async (req, res) => {
           picks.push({
             name: noResultName,
             subcategory: entry.subcategory,
-            description: failMsg
+            
           });
 
           resultLines.push(failMsg);
