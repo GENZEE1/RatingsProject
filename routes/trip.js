@@ -231,117 +231,76 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ error: 'Invalid input' });
   }
 
-  // 🧩 Parse triplets (now just category → subcategory)
-  const pairs = results.map(result => {
-    const parts = result.replace("🌍 ", "").split(" → ");
-    const pair = {
-      category: parts[0],
-      subcategory: parts[1]
-    };
-    return pair;
-  });
-
   try {
-    // Get all places and ratings in single queries
-    const [allPlaces] = await db.query(`
-      SELECT p.*, ra.total_ratings, ra.sum_ratings 
-      FROM places p 
-      LEFT JOIN ratings_aggregated ra ON p.id = ra.place_id 
-      WHERE p.is_active = TRUE
-    `);
-    
-    const [allRatings] = await db.query(`SELECT place_id, total_ratings, sum_ratings FROM ratings_aggregated`);
-
-    const promises = pairs.map(async ({ category, subcategory }) => {
-      // Find category and subcategory IDs from constants
-      const categoryObj = categories.find(c => c.name === category);
-      const subcategoryObj = subcategories.find(s => s.name === subcategory && s.categoryId === categoryObj?.id);
-      
-      if (!categoryObj || !subcategoryObj) {
-        return { category, subcategory, place: null };
-      }
-
-      // Find matching places from in-memory array
-      const matchingPlaces = allPlaces.filter(place => 
-        place.category_id === categoryObj.id && 
-        place.subcategory_id === subcategoryObj.id
-      );
-
-      if (matchingPlaces.length > 0) {
-        // Pick random place
-        const randomPlace = matchingPlaces[Math.floor(Math.random() * matchingPlaces.length)];
-        
-        // Calculate rating
-        const placeRating = allRatings.find(r => r.place_id === randomPlace.id);
-        const average_rating = placeRating && placeRating.total_ratings > 0 
-          ? parseFloat((placeRating.sum_ratings / placeRating.total_ratings).toFixed(2))
-          : 0;
-
-        // Get names from constants
-        const categoryName = categoryObj.name;
-        const subcategoryName = subcategoryObj.name;
-
-        const placeWithDetails = {
-          ...randomPlace,
-          category_name: categoryName,
-          subcategory_name: subcategoryName,
-          average_rating,
-          reviews_count: placeRating?.total_ratings || 0
-        };
-
-        return { category, subcategory, place: placeWithDetails };
-      } else {
-        return { category, subcategory, place: null };
-      }
+    // Get subcategory IDs from names
+    const subcategoryNames = results.map(result => {
+      const parts = result.replace("🌍 ", "").split(" → ");
+      return parts[2]; // Get subcategory name
     });
 
-    const resultsRaw = await Promise.all(promises);
+    console.log("🔍 Looking for subcategories:", subcategoryNames);
 
-    // 📦 Group all results under single location (since no location anymore)
-    const picks = [];
-    const resultLines = [];
-
-    for (const entry of resultsRaw) {
-      if (entry.place) {
-        const msgBody = getSuccessMessage(entry.place.name, entry.place.subcategory_name);
-        const fullMsg = ` ${msgBody}`;
-
-        picks.push({
-          name: entry.place.name,
-          subcategory: entry.place.subcategory_name,
-          average_rating: entry.place.average_rating,
-          reviews_count: entry.place.reviews_count
-        });
-
-        resultLines.push(fullMsg);
+    // Find subcategory IDs
+    const subcategoryIds = [];
+    for (const name of subcategoryNames) {
+      const sub = subcategories.find(s => s.name === name);
+      if (sub) {
+        subcategoryIds.push(sub.id);
+        console.log(`✅ Found subcategory: ${name} -> ID: ${sub.id}`);
       } else {
-        const noResultName = getNoResultName();
-        const failMsg = ` ${getFailureMessage(entry.subcategory)}`;
-        
-        picks.push({
-          name: noResultName,
-          subcategory: entry.subcategory,
-          average_rating: 0,
-          reviews_count: 0
-        });
-
-        resultLines.push(failMsg);
+        console.log(`❌ Subcategory not found: ${name}`);
+        return res.status(400).json({ error: `Subcategory not found: ${name}` });
       }
     }
 
-    const allMissing = picks.every(p => p.name === "🫤 Ma l2ayna shi ya zalame...");
+    // Get random places for each subcategory
+    const promises = subcategoryIds.map(async (subcategoryId) => {
+      const [places] = await db.query(
+        `SELECT * FROM places WHERE subcategory_id = ? AND is_active = TRUE ORDER BY RAND() LIMIT 1`,
+        [subcategoryId]
+      );
+      
+      if (places.length > 0) {
+        console.log(`✅ Found place for subcategory ID ${subcategoryId}: ${places[0].name}`);
+        return places[0];
+      } else {
+        console.log(`❌ No places found for subcategory ID ${subcategoryId}`);
+        return null;
+      }
+    });
+
+    const places = await Promise.all(promises);
+    
+    // Format response
+    const picks = places.map((place, index) => {
+      if (place) {
+        const subcategoryName = subcategoryNames[index];
+        return {
+          name: place.name,
+          subcategory: subcategoryName
+        };
+      } else {
+        const subcategoryName = subcategoryNames[index];
+        return {
+          name: "There is nothing habibi ",
+          subcategory: subcategoryName
+        };
+      }
+    });
+
     const response = [{
-      location: "All Locations", // Single location since we removed location filtering
-      message: allMissing ? getNotPresentMessage("all locations") : getLebaneseIntro("all locations"),
-      result: resultLines.join(" "),
+      location: "Ehden",
+      message: "🔥 7abibi, you better not miss this in EHDEN!",
+      result: picks.map(p => p.name).join(" "),
       picks
     }];
 
+    console.log("✅ Final response:", response);
     res.json({ data: response });
 
   } catch (err) {
+    console.error("❌ Error:", err);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
-  
 module.exports = router;
