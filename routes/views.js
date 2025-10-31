@@ -1,4 +1,4 @@
-const express = require('express');
+/*const express = require('express');
 const router = express.Router();
 const db = require('../db'); // your mysql2/promise pool
 
@@ -25,3 +25,4 @@ router.post('/', async (req, res) => {
 });
 
 module.exports = router;
+*/

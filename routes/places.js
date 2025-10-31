@@ -1,10 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { categories, subcategories } = require('./constants.js');
 
-router.get('/', async (req, res) => {
+
+
+/*router.get('/', async (req, res) => {
   const page        = parseInt(req.query.page)  || 1;
-  const limit       = parseInt(req.query.limit) || 20;
+  const limit       = 300;
   const offset      = (page - 1) * limit;
   let { category_id, subcategory_id, location_id, name } = req.query;
 
@@ -124,16 +127,59 @@ router.get('/', async (req, res) => {
     console.error("❌ SQL Error:", err);
     res.status(500).json({ error: 'Internal server error' });
   }
-});
+});*/
 
 
 
-// GET /:id  -> return filters only for that place
-router.get('/:id', async (req, res) => {
-  const placeId = Number(req.params.id);
-  if (!Number.isInteger(placeId) || placeId <= 0) {
-    return res.status(400).json({ error: 'Invalid place ID' });
+router.get('/', async (req, res) => {
+  try {
+    // Single optimized query with calculated rating for sorting
+    const [places] = await db.query(`
+      SELECT 
+        p.*,
+        ra.total_ratings,
+        ra.sum_ratings,
+        CASE 
+          WHEN ra.total_ratings > 0 THEN ra.sum_ratings / ra.total_ratings 
+          ELSE 0 
+        END AS calculated_rating
+      FROM places p
+      LEFT JOIN ratings_aggregated ra ON p.id = ra.place_id
+      WHERE p.is_active = TRUE
+      ORDER BY calculated_rating DESC, p.id DESC
+    `);
+
+    // Map data in Node.js
+    const data = places.map(place => {
+      const category = categories.find(c => c.id === place.category_id);
+      const subcategory = subcategories.find(s => s.id === place.subcategory_id);
+      
+      return {
+        id: place.id,
+        name: place.name,
+        description: place.description,
+        category_id: place.category_id,
+        subcategory_id: place.subcategory_id,
+        category_name: category?.name || 'Unknown',
+        subcategory_name: subcategory?.name || 'Unknown',
+        average_rating: parseFloat(place.calculated_rating.toFixed(1)),
+        reviews_count: place.total_ratings || 0
+      };
+    });
+
+    res.json({ data });
   }
+  catch (err) {
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+// GET /:id  -> return filters only for that place
+
+/*router.get('/:id', async (req, res) => {
+   const placeId = Number(req.params.id);
+   if (!Number.isInteger(placeId) || placeId <= 0) {
+    return res.status(400).json({ error: 'Invalid place ID' });
+   }
 
   try {
     // (Optional) verify place exists — keeps semantics clean
@@ -303,5 +349,54 @@ router.get('/:id/products', async (req, res) => {
     return res.status(500).json({ error: 'Internal server error' });
   }
 });
+*/
 
+router.get('/:id', async (req, res) => {
+  const placeId = Number(req.params.id);
+  if (!Number.isInteger(placeId) || placeId <= 0) {
+    return res.status(400).json({ error: 'Invalid place ID' });
+  }
+
+  try {
+    // Get place details with rating
+    const [placeRows] = await db.query(`
+      SELECT 
+        p.*,
+        ra.total_ratings AS reviews_count,
+        ra.sum_ratings
+      FROM places p
+      LEFT JOIN ratings_aggregated ra ON p.id = ra.place_id
+      WHERE p.id = ? AND p.is_active = TRUE
+      LIMIT 1
+    `, [placeId]);
+
+    if (placeRows.length === 0) {
+      return res.status(404).json({ error: 'Place not found' });
+    }
+
+    const place = placeRows[0];
+    const category = categories.find(c => c.id === place.category_id);
+    const subcategory = subcategories.find(s => s.id === place.subcategory_id);
+    
+    const average_rating = place.reviews_count > 0 
+      ? parseFloat((place.sum_ratings / place.reviews_count).toFixed(2))
+      : 0;
+
+    // Return place details
+    res.json({
+      id: place.id,
+      name: place.name,
+      description: place.description,
+      category_id: place.category_id,
+      subcategory_id: place.subcategory_id,
+      category_name: category?.name || 'Unknown',
+      subcategory_name: subcategory?.name || 'Unknown',
+      average_rating,
+      reviews_count: place.reviews_count || 0
+    });
+
+  } catch (err) {
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
 module.exports = router;

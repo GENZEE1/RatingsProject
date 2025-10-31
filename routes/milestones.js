@@ -1,4 +1,4 @@
-// views-stats.js
+/*// views-stats.js
 const express = require('express');
 const router  = express.Router();
 const db      = require('../db'); // mysql2 pool
@@ -37,4 +37,4 @@ router.get('/', async (req, res) => {
   }
 });
 
-module.exports = router;
+module.exports = router;*/
