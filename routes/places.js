@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const db = require('../db');
+//const db = require('../db');
 const { categories, subcategories } = require('./constants.js');
+const supabase = require('../db'); // This is now Supabase client
 
 
 
@@ -130,7 +131,7 @@ const { categories, subcategories } = require('./constants.js');
 });*/
 
 
-
+/*
 router.get('/', async (req, res) => {
   try {
     // Single optimized query with calculated rating for sorting
@@ -173,6 +174,8 @@ router.get('/', async (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
+
+*/
 // GET /:id  -> return filters only for that place
 
 /*router.get('/:id', async (req, res) => {
@@ -351,7 +354,7 @@ router.get('/:id/products', async (req, res) => {
 });
 */
 
-router.get('/:id', async (req, res) => {
+/*router.get('/:id', async (req, res) => {
   const placeId = Number(req.params.id);
   if (!Number.isInteger(placeId) || placeId <= 0) {
     return res.status(400).json({ error: 'Invalid place ID' });
@@ -396,6 +399,122 @@ router.get('/:id', async (req, res) => {
     });
 
   } catch (err) {
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+*/
+
+router.get('/', async (req, res) => {
+  try {
+    // Get places with ratings using Supabase
+    const { data: places, error } = await supabase
+      .from('places')
+      .select(`
+        *,
+        ratings_aggregated (
+          total_ratings,
+          sum_ratings
+        )
+      `)
+      .eq('is_active', true);
+
+    if (error) throw error;
+
+    // Map data in Node.js with rating calculation
+    const data = places.map(place => {
+      const category = categories.find(c => c.id === place.category_id);
+      const subcategory = subcategories.find(s => s.id === place.subcategory_id);
+      
+      // Calculate average rating
+      const totalRatings = place.ratings_aggregated?.total_ratings || 0;
+      const sumRatings = place.ratings_aggregated?.sum_ratings || 0;
+      const average_rating = totalRatings > 0 
+        ? parseFloat((sumRatings / totalRatings).toFixed(1))
+        : 0;
+
+      return {
+        id: place.id,
+        name: place.name,
+        description: place.description,
+        category_id: place.category_id,
+        subcategory_id: place.subcategory_id,
+        category_name: category?.name || 'Unknown',
+        subcategory_name: subcategory?.name || 'Unknown',
+        average_rating,
+        reviews_count: totalRatings
+      };
+    });
+
+    // Sort by highest rating first (descending)
+    data.sort((a, b) => b.average_rating - a.average_rating);
+
+    res.json({ data });
+  }
+  catch (err) {
+    console.error("Error fetching places:", err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+const { categories, subcategories } = require('../constants');
+
+router.get('/:id', async (req, res) => {
+  const placeId = Number(req.params.id);
+  if (!Number.isInteger(placeId) || placeId <= 0) {
+    return res.status(400).json({ error: 'Invalid place ID' });
+  }
+
+  try {
+    // Get place details with rating using Supabase
+    const { data: places, error } = await supabase
+      .from('places')
+      .select(`
+        *,
+        ratings_aggregated (
+          total_ratings,
+          sum_ratings
+        )
+      `)
+      .eq('id', placeId)
+      .eq('is_active', true)
+      .limit(1)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') { // No rows found
+        return res.status(404).json({ error: 'Place not found' });
+      }
+      throw error;
+    }
+
+    // Calculate average rating
+    const totalRatings = places.ratings_aggregated?.total_ratings || 0;
+    const sumRatings = places.ratings_aggregated?.sum_ratings || 0;
+    const average_rating = totalRatings > 0 
+      ? parseFloat((sumRatings / totalRatings).toFixed(2))
+      : 0;
+
+    // Get category names from constants
+    const category = categories.find(c => c.id === places.category_id);
+    const subcategory = subcategories.find(s => s.id === places.subcategory_id);
+
+    // Return place details
+    res.json({
+      id: places.id,
+      name: places.name,
+      description: places.description,
+      category_id: places.category_id,
+      subcategory_id: places.subcategory_id,
+      category_name: category?.name || 'Unknown',
+      subcategory_name: subcategory?.name || 'Unknown',
+      average_rating,
+      reviews_count: totalRatings,
+      is_active: places.is_active
+    });
+
+  } catch (err) {
+    console.error("Error fetching place:", err);
     return res.status(500).json({ error: 'Internal server error' });
   }
 });

@@ -1,4 +1,4 @@
-require('dotenv').config(); // ✅ Always load env first
+/*require('dotenv').config(); // ✅ Always load env first
 const mysql = require('mysql2/promise');
 
 const pool = mysql.createPool({
@@ -12,5 +12,15 @@ const pool = mysql.createPool({
   queueLimit: 0,
   decimalNumbers: true
 });
+*/
 
-module.exports = pool;
+//module.exports = pool;
+require('dotenv').config(); // ✅ Always load env first
+const { createClient } = require('@supabase/supabase-js');
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_ANON_KEY
+);
+
+module.exports = supabase;
