@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
-//const db = require('../db');
-const supabase = require('../db'); // This is now Supabase client
+const db = require('../db');
 const { categories, subcategories } = require('./constants.js');
 
 // 💬 Lebanese-style Message Generators
@@ -225,7 +224,7 @@ function getFailureMessage(subcategory) {
 });*/
 
 
-/*router.post('/', async (req, res) => {
+router.post('/', async (req, res) => {
   const results = req.body.results;
 
   if (!Array.isArray(results) || results.length === 0) {
@@ -345,130 +344,4 @@ function getFailureMessage(subcategory) {
   }
 });
   
-module.exports = router;
-*/
-
-
-
-router.post('/', async (req, res) => {
-  const results = req.body.results;
-
-  if (!Array.isArray(results) || results.length === 0) {
-    return res.status(400).json({ error: 'Invalid input' });
-  }
-
-  // 🧩 Parse triplets (now just category → subcategory)
-  const pairs = results.map(result => {
-    const parts = result.replace("🌍 ", "").split(" → ");
-    const pair = {
-      category: parts[0],
-      subcategory: parts[1]
-    };
-    return pair;
-  });
-
-  try {
-    // Get all places with ratings in single Supabase query
-    const { data: allPlaces, error: placesError } = await supabase
-      .from('places')
-      .select(`
-        *,
-        ratings_aggregated (total_ratings, sum_ratings)
-      `)
-      .eq('is_active', true);
-
-    if (placesError) throw placesError;
-
-    const promises = pairs.map(async ({ category, subcategory }) => {
-      // Find category and subcategory IDs from constants
-      const categoryObj = categories.find(c => c.name === category);
-      const subcategoryObj = subcategories.find(s => s.name === subcategory && s.categoryId === categoryObj?.id);
-      
-      if (!categoryObj || !subcategoryObj) {
-        return { category, subcategory, place: null };
-      }
-
-      // Find matching places from in-memory array
-      const matchingPlaces = allPlaces.filter(place => 
-        place.category_id === categoryObj.id && 
-        place.subcategory_id === subcategoryObj.id
-      );
-
-      if (matchingPlaces.length > 0) {
-        // Pick random place
-        const randomPlace = matchingPlaces[Math.floor(Math.random() * matchingPlaces.length)];
-        
-        // Calculate rating
-        const placeRating = randomPlace.ratings_aggregated;
-        const average_rating = placeRating && placeRating.total_ratings > 0 
-          ? parseFloat((placeRating.sum_ratings / placeRating.total_ratings).toFixed(2))
-          : 0;
-
-        // Get names from constants
-        const categoryName = categoryObj.name;
-        const subcategoryName = subcategoryObj.name;
-
-        const placeWithDetails = {
-          ...randomPlace,
-          category_name: categoryName,
-          subcategory_name: subcategoryName,
-          average_rating,
-          reviews_count: placeRating?.total_ratings || 0
-        };
-
-        return { category, subcategory, place: placeWithDetails };
-      } else {
-        return { category, subcategory, place: null };
-      }
-    });
-
-    const resultsRaw = await Promise.all(promises);
-
-    // 📦 Group all results under single location (since no location anymore)
-    const picks = [];
-    const resultLines = [];
-
-    for (const entry of resultsRaw) {
-      if (entry.place) {
-        const msgBody = getSuccessMessage(entry.place.name, entry.place.subcategory_name);
-        const fullMsg = ` ${msgBody}`;
-
-        picks.push({
-          name: entry.place.name,
-          subcategory: entry.place.subcategory_name,
-          average_rating: entry.place.average_rating,
-          reviews_count: entry.place.reviews_count
-        });
-
-        resultLines.push(fullMsg);
-      } else {
-        const noResultName = getNoResultName();
-        const failMsg = ` ${getFailureMessage(entry.subcategory)}`;
-        
-        picks.push({
-          name: noResultName,
-          subcategory: entry.subcategory,
-          average_rating: 0,
-          reviews_count: 0
-        });
-
-        resultLines.push(failMsg);
-      }
-    }
-
-    const allMissing = picks.every(p => p.name === "🫤 Ma l2ayna shi ya zalame...");
-    const response = [{
-      location: "All Locations", // Single location since we removed location filtering
-      message: allMissing ? getNotPresentMessage("all locations") : getLebaneseIntro("all locations"),
-      result: resultLines.join(" "),
-      picks
-    }];
-
-    res.json({ data: response });
-
-  } catch (err) {
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
 module.exports = router;
